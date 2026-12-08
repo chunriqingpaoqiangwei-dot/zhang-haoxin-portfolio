@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <radialGradient id="g1" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".35" stop-color="#d9dcda"/>
+      <stop offset=".7" stop-color="#878f8d"/>
+      <stop offset="1" stop-color="#363b3a"/>
+    </radialGradient>
+    <radialGradient id="g2" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#d8ff62" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#d8ff62" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="b"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .12"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="#f4f4f1"/>
+  <ellipse cx="1375" cy="390" rx="420" ry="280" fill="url(#g2)" filter="url(#b)"/>
+  <g filter="url(#b)" transform="rotate(-14 1120 510)">
+    <ellipse cx="1100" cy="480" rx="570" ry="208" fill="url(#g1)" opacity=".85"/>
+    <ellipse cx="1400" cy="540" rx="310" ry="120" fill="url(#g1)" opacity=".75"/>
+    <ellipse cx="830" cy="565" rx="350" ry="102" fill="#c6cac8" opacity=".8"/>
+  </g>
+  <rect width="1920" height="1080" filter="url(#n)" opacity=".28"/>
+  <g fill="none" stroke="#6f7673" opacity=".22">
+    <path d="M0 214h1920M0 866h1920M327 0v1080M1593 0v1080"/>
+    <circle cx="960" cy="540" r="278"/><circle cx="960" cy="540" r="420"/>
+  </g>
+</svg>
