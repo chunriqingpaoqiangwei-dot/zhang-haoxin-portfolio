@@ -24,7 +24,10 @@ export default function ProjectArchiveCard({
     <article
       className={`project-archive-card project-card-${project.slug} reveal`}
       id={`${idPrefix}-${project.slug}`}
-      style={{ "--project-accent": project.accent }}
+      style={{
+        "--project-accent": project.accent,
+        "--project-cover": `url("${project.cover}")`,
+      }}
     >
       <Link
         to={`/works/${project.slug}`}

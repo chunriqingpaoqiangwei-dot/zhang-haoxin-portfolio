@@ -20,13 +20,16 @@ export function Cursor() {
       cursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
     };
     const over = (event) => {
+      const overSuperDot = Boolean(event.target.closest(".super-dot"));
+      cursor.classList.toggle("is-concealed", overSuperDot);
       cursor.classList.toggle(
         "is-active",
-        Boolean(
-          event.target.closest(
-            "a, button, .project-archive-card, .project-card, .capability-card",
+        !overSuperDot &&
+          Boolean(
+            event.target.closest(
+              "a, button, .project-archive-card, .project-card, .capability-card",
+            ),
           ),
-        ),
       );
     };
 

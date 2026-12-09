@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowIcon } from "../components/Chrome";
 import ProjectArchiveCard from "../components/ProjectArchiveCard";
@@ -7,8 +8,68 @@ import { projects } from "../data/projects";
 import { publicAsset } from "../lib/assets";
 
 function Hero() {
+  const heroRef = useRef(null);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero || !window.matchMedia("(pointer: fine)").matches) return undefined;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let nextX = 0;
+    let nextY = 0;
+
+    const setGlowPosition = () => {
+      const rect = hero.getBoundingClientRect();
+      nextX = rect.width * 0.64;
+      nextY = rect.height * 0.38;
+      hero.style.setProperty("--hero-glow-x", `${nextX}px`);
+      hero.style.setProperty("--hero-glow-y", `${nextY}px`);
+    };
+
+    const paintGlow = () => {
+      frame = 0;
+      hero.style.setProperty("--hero-glow-x", `${nextX}px`);
+      hero.style.setProperty("--hero-glow-y", `${nextY}px`);
+    };
+
+    const onPointerMove = (event) => {
+      if (reducedMotion.matches) return;
+      const rect = hero.getBoundingClientRect();
+      nextX = event.clientX - rect.left;
+      nextY = event.clientY - rect.top;
+      if (!frame) frame = window.requestAnimationFrame(paintGlow);
+    };
+
+    const showGlow = () => {
+      if (!reducedMotion.matches) hero.classList.add("is-glow-active");
+    };
+
+    const hideGlow = () => hero.classList.remove("is-glow-active");
+
+    const syncMotionPreference = () => {
+      if (reducedMotion.matches) hideGlow();
+    };
+
+    setGlowPosition();
+    hero.addEventListener("pointerenter", showGlow);
+    hero.addEventListener("pointermove", onPointerMove, { passive: true });
+    hero.addEventListener("pointerleave", hideGlow);
+    window.addEventListener("resize", setGlowPosition);
+    reducedMotion.addEventListener("change", syncMotionPreference);
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      hero.removeEventListener("pointerenter", showGlow);
+      hero.removeEventListener("pointermove", onPointerMove);
+      hero.removeEventListener("pointerleave", hideGlow);
+      window.removeEventListener("resize", setGlowPosition);
+      reducedMotion.removeEventListener("change", syncMotionPreference);
+    };
+  }, []);
+
   return (
-    <section className="hero" id="home">
+    <section className="hero" id="home" ref={heroRef}>
       <video
         className="hero-video"
         autoPlay

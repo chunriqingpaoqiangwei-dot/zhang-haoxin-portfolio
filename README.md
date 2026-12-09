@@ -30,7 +30,7 @@ pnpm qa
 
 - `/`：全屏动态视频首屏、Marquee、简历简章与首页推荐作品。
 - `/works`：6 组封面卡片、项目主题与完整作品集 PDF。
-- `/works/:slug`：独立项目详情、图集切换与返回作品。
+- `/works/:slug`：独立项目详情、图集切换与返回作品；MYCHOOSE 采用左侧完整详情长图与右侧自动产品图集的双栏案例结构。
 - `/profile`：个人介绍、经历、教育与能力矩阵。
 - `/contact`：联系主视觉与联系方式。
 
@@ -63,7 +63,9 @@ pnpm qa
 - 首屏后备图：`public/assets/hero-poster.svg`
 - 人物图：`public/assets/portrait.png`
 - 项目作品图：`public/assets/projects/`
+- MYCHOOSE 雪地靴长图、产品图与缩略图：`public/assets/projects/mychoose-case/`
 - 完整作品集：`public/assets/2026-portfolio.pdf`
+- 野山坡完整 VI 手册下载分片：`public/assets/yeshanpo-vi-guidelines/`
 - 简历 PDF：`public/assets/zhang-haoxin-resume.pdf`
 
 点击电话或微信信息会复制对应文本，邮箱与主要合作按钮使用邮件链接。

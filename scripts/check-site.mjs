@@ -271,6 +271,17 @@ try {
     `${baseUrl}/assets/zhang-haoxin-resume.pdf`,
   );
   assert("resume PDF available", resumeResponse.ok(), String(resumeResponse.status()));
+  for (let part = 1; part <= 7; part++) {
+    const partNumber = String(part).padStart(2, "0");
+    const yeshanpoPdfPartResponse = await desktop.request.head(
+      `${baseUrl}/assets/yeshanpo-vi-guidelines/part-${partNumber}.bin`,
+    );
+    assert(
+      `yeshanpo VI guide PDF part ${partNumber} available`,
+      yeshanpoPdfPartResponse.ok(),
+      String(yeshanpoPdfPartResponse.status()),
+    );
+  }
 
   await desktop.goto(`${baseUrl}/works/yeshanpo`, { waitUntil: "networkidle" });
   await desktop.waitForTimeout(350);
@@ -285,8 +296,29 @@ try {
     await desktop.evaluate(() => document.body.classList.contains("is-project-detail")),
   );
   assert(
-    "project detail close control",
-    await desktop.locator(".lightbox-close").isVisible(),
+    "project detail back control",
+    await desktop.locator(".project-detail-back").isVisible(),
+  );
+  assert(
+    "project detail complete carousel sequence",
+    (await desktop.locator(".project-carousel-thumbnails button").count()) === 46,
+  );
+  const firstDocumentPage = await desktop.locator(".project-carousel-slide img").evaluate(
+    (image) => {
+      const rect = image.getBoundingClientRect();
+      return {
+        objectFit: getComputedStyle(image).objectFit,
+        loaded: image.naturalWidth > 0,
+        renderedHeight: rect.height,
+      };
+    },
+  );
+  assert(
+    "project detail pages preserve full aspect ratio",
+    firstDocumentPage.objectFit === "contain" &&
+      firstDocumentPage.loaded &&
+      firstDocumentPage.renderedHeight > 0,
+    firstDocumentPage,
   );
   assert(
     "project detail project pager",
@@ -294,17 +326,52 @@ try {
   );
 
   await desktop.keyboard.press("ArrowRight");
-  await desktop.waitForTimeout(100);
+  await desktop.waitForTimeout(260);
   assert(
     "project detail arrow navigation",
-    (await desktop.locator(".lightbox-info-top span").nth(1).textContent())?.includes("02"),
+    (await desktop
+      .locator(".project-carousel-controls > span")
+      .textContent())?.includes("02"),
   );
 
-  await desktop.locator(".lightbox-close").click();
+  await desktop.locator(".project-detail-back").click();
   await desktop.waitForTimeout(200);
   assert(
     "project detail returns to works",
     (await desktop.evaluate(() => window.location.pathname)) === "/works",
+  );
+
+  await desktop.goto(`${baseUrl}/works/yandundun`, { waitUntil: "networkidle" });
+  await desktop.waitForTimeout(320);
+  assert(
+    "yandundun complete board and process sequence",
+    (await desktop.locator(".project-carousel-thumbnails button").count()) === 37,
+  );
+  assert(
+    "yandundun boards come first",
+    (await desktop.locator(".project-carousel-slide img").getAttribute("src"))
+      ?.includes("/yandundun-boards/page-01.webp"),
+  );
+  await desktop.locator(".project-carousel-thumbnails button").nth(3).click();
+  await desktop.waitForTimeout(180);
+  assert(
+    "yandundun process follows boards",
+    (await desktop.locator(".project-carousel-slide").getAttribute("class"))
+      ?.includes("is-process") &&
+      (await desktop.locator(".project-carousel-slide img").getAttribute("src"))
+        ?.includes("/yandundun-process/page-01.webp"),
+  );
+
+  await desktop.goto(`${baseUrl}/works/pasture`, { waitUntil: "networkidle" });
+  await desktop.waitForTimeout(320);
+  assert(
+    "pasture complete portfolio sequence",
+    (await desktop.locator(".project-carousel-thumbnails button").count()) === 8,
+  );
+  assert(
+    "pasture uses portfolio cover",
+    (await desktop.locator(".project-carousel-slide img").getAttribute("src"))
+      ?.includes("/muyuan-pages/page-01.webp"),
   );
 
   await desktop.goto(`${baseUrl}/works/not-a-project`, { waitUntil: "networkidle" });
