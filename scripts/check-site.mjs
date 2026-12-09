@@ -39,6 +39,10 @@ if (!fs.existsSync(path.join(projectRoot, "dist", "index.html"))) {
   throw new Error("dist/index.html is missing. Run the build before check:site.");
 }
 
+if (!fs.existsSync(path.join(projectRoot, "dist", "404.html"))) {
+  throw new Error("dist/404.html is missing. Run the build before check:site.");
+}
+
 const checks = [];
 const failures = [];
 const assert = (name, condition, detail = "") => {
@@ -62,10 +66,17 @@ const browser = await chromium.launch({
   ...(browserPath ? { executablePath: browserPath } : {}),
 });
 
+const topLevelRoutes = [
+  { path: "/", active: "首页", selector: "#home" },
+  { path: "/works", active: "作品", selector: "#projects", projects: 6 },
+  { path: "/profile", active: "个人信息", selector: "#about", sections: 2 },
+  { path: "/contact", active: "联系", selector: "#contact" },
+];
+
 try {
   if (!baseUrl) throw new Error("Vite preview did not expose a local URL.");
 
-  for (const width of [1920, 1600, 1440, 1280, 1024, 768, 390]) {
+  for (const width of [1920, 1600, 1440, 1280, 1024, 768, 390, 360]) {
     const page = await browser.newPage({
       viewport: { width, height: width <= 720 ? 844 : 960 },
     });
@@ -75,40 +86,125 @@ try {
       if (message.type() === "error") runtimeErrors.push(message.text());
     });
 
-    await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.waitForTimeout(1200);
+    for (const route of topLevelRoutes) {
+      runtimeErrors.length = 0;
+      await page.goto(`${baseUrl}${route.path}`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(350);
 
-    const metrics = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-      projectCount: document.querySelectorAll(".project-archive-card").length,
-      projectCoverCount: document.querySelectorAll(".project-archive-cover").length,
-      projectsHeight: Math.round(
-        document.querySelector("#projects")?.getBoundingClientRect().height ?? 0,
-      ),
-      brokenImages: [...document.images].filter(
-        (image) => image.complete && image.naturalWidth === 0,
-      ).length,
-    }));
-
-    assert(`${width}px horizontal overflow`, metrics.scrollWidth <= metrics.innerWidth + 1, {
-      scrollWidth: metrics.scrollWidth,
-      innerWidth: metrics.innerWidth,
-    });
-    assert(`${width}px runtime errors`, runtimeErrors.length === 0, runtimeErrors.join(" | "));
-    assert(`${width}px project cards`, metrics.projectCount === 6, metrics.projectCount);
-    assert(
-      `${width}px project covers`,
-      metrics.projectCoverCount === 6,
-      metrics.projectCoverCount,
-    );
-    assert(`${width}px broken images`, metrics.brokenImages === 0, metrics.brokenImages);
-    if (width >= 1024) {
-      assert(
-        `${width}px compact project section`,
-        metrics.projectsHeight < 2600,
-        metrics.projectsHeight,
+      const metrics = await page.evaluate(
+        ({ selector }) => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          sectionGutter: parseFloat(
+            getComputedStyle(document.querySelector(".section-shell") ?? document.body)
+              .paddingLeft,
+          ),
+          headerGutter: parseFloat(
+            getComputedStyle(document.querySelector(".site-header")).paddingLeft,
+          ),
+          targetPresent: Boolean(document.querySelector(selector)),
+          projectCount: document.querySelectorAll(".project-archive-card").length,
+          projectCoverCount: document.querySelectorAll(".project-archive-cover").length,
+          recommendationCount: document.querySelectorAll(".project-recommend").length,
+          themeCount: document.querySelectorAll(".project-archive-theme").length,
+          homeRecommendationCount: document.querySelectorAll(
+            "#recommended .project-archive-card",
+          ).length,
+          projectCardLinkCount: document.querySelectorAll(".project-card-link").length,
+          briefPresent: Boolean(document.querySelector("#brief")),
+          briefStats: document.querySelectorAll(".brief-stats > div").length,
+          briefFocus: document.querySelectorAll(".brief-focus article").length,
+          resumeLinkPresent: Boolean(
+            document.querySelector('a[href*="zhang-haoxin-resume.pdf"]'),
+          ),
+          homeSectionHeights: ["home", "brief", "recommended"].map((id) => {
+            const section = document.getElementById(id);
+            return section ? Math.round(section.getBoundingClientRect().height) : 0;
+          }),
+          sectionCount: document.querySelectorAll("main > section").length,
+          navCount: document.querySelectorAll("#site-navigation a").length,
+          projectColumns: getComputedStyle(
+            document.querySelector(".project-archive-grid") ?? document.body,
+          ).gridTemplateColumns.split(" ").filter(Boolean).length,
+          aboutColumns: getComputedStyle(
+            document.querySelector(".about-grid") ?? document.body,
+          ).gridTemplateColumns.split(" ").filter(Boolean).length,
+          capabilityColumns: getComputedStyle(
+            document.querySelector(".capability-grid") ?? document.body,
+          ).gridTemplateColumns.split(" ").filter(Boolean).length,
+          visibleContactLines: [...document.querySelectorAll(".contact-details .contact-line")].filter(
+            (element) => element.getClientRects().length > 0,
+          ).length,
+          active: [...document.querySelectorAll("#site-navigation a")].find(
+            (link) => link.getAttribute("aria-current") === "page",
+          )?.textContent.trim(),
+          footerPresent: Boolean(document.querySelector(".site-footer")),
+          brokenImages: [...document.images].filter(
+            (image) => image.complete && image.naturalWidth === 0,
+          ).length,
+        }),
+        { selector: route.selector },
       );
+
+      assert(`${width}px ${route.path} horizontal overflow`, metrics.scrollWidth <= metrics.innerWidth + 1, {
+        scrollWidth: metrics.scrollWidth,
+        innerWidth: metrics.innerWidth,
+      });
+      assert(`${width}px ${route.path} runtime errors`, runtimeErrors.length === 0, runtimeErrors.join(" | "));
+      assert(`${width}px ${route.path} content`, metrics.targetPresent);
+      const minimumGutter = width > 1100 ? 40 : width > 720 ? 24 : 18;
+      assert(
+        `${width}px ${route.path} side gutters`,
+        metrics.sectionGutter >= minimumGutter &&
+          Math.abs(metrics.sectionGutter - metrics.headerGutter) < 1,
+        { sectionGutter: metrics.sectionGutter, headerGutter: metrics.headerGutter },
+      );
+      assert(`${width}px ${route.path} active navigation`, metrics.active === route.active, metrics.active);
+      assert(`${width}px ${route.path} four primary links`, metrics.navCount === 4, metrics.navCount);
+      assert(`${width}px ${route.path} shared footer`, metrics.footerPresent);
+      assert(`${width}px ${route.path} broken images`, metrics.brokenImages === 0, metrics.brokenImages);
+
+      if (route.projects) {
+        assert(`${width}px project cards`, metrics.projectCount === 6, metrics.projectCount);
+        assert(`${width}px project covers`, metrics.projectCoverCount === 6, metrics.projectCoverCount);
+        assert(`${width}px whole-card links`, metrics.projectCardLinkCount === 6, metrics.projectCardLinkCount);
+        assert(`${width}px recommended badges`, metrics.recommendationCount === 3, metrics.recommendationCount);
+        assert(`${width}px project themes`, metrics.themeCount === 6, metrics.themeCount);
+        const expectedColumns = width <= 720 ? 1 : width <= 1100 ? 2 : 3;
+        assert(`${width}px project columns`, metrics.projectColumns === expectedColumns, metrics.projectColumns);
+      }
+      if (route.path === "/") {
+        assert(
+          `${width}px homepage recommendations`,
+          metrics.homeRecommendationCount === 3,
+          metrics.homeRecommendationCount,
+        );
+        assert(`${width}px homepage recommended badges`, metrics.recommendationCount === 3, metrics.recommendationCount);
+        assert(`${width}px homepage project themes`, metrics.themeCount === 3, metrics.themeCount);
+        assert(`${width}px homepage recommendation content`, metrics.targetPresent);
+        assert(`${width}px recruiter brief`, metrics.briefPresent);
+        assert(`${width}px recruiter stats`, metrics.briefStats === 4, metrics.briefStats);
+        assert(`${width}px recruiter focus`, metrics.briefFocus === 3, metrics.briefFocus);
+        assert(`${width}px resume link`, metrics.resumeLinkPresent);
+        assert(
+          `${width}px homepage sections fit viewport`,
+          metrics.homeSectionHeights.every((height) => height > 0 && height <= metrics.innerHeight + 1),
+          metrics.homeSectionHeights,
+        );
+      }
+      if (route.sections) {
+        assert(`${width}px profile sections`, metrics.sectionCount === 2, metrics.sectionCount);
+        assert(`${width}px about columns`, metrics.aboutColumns === (width <= 1100 ? 1 : 2), metrics.aboutColumns);
+        assert(
+          `${width}px capability columns`,
+          metrics.capabilityColumns === (width <= 720 ? 1 : width <= 1100 ? 2 : 3),
+          metrics.capabilityColumns,
+        );
+      }
+      if (route.path === "/contact") {
+        assert(`${width}px contact methods`, metrics.visibleContactLines === 3, metrics.visibleContactLines);
+      }
     }
 
     const menuVisible = await page.locator(".mobile-menu-toggle").isVisible();
@@ -121,6 +217,7 @@ try {
     );
 
     if (width === 390) {
+      await page.goto(baseUrl, { waitUntil: "networkidle" });
       const toggle = page.locator(".mobile-menu-toggle");
       await toggle.click();
       await page.waitForTimeout(100);
@@ -141,83 +238,105 @@ try {
       );
 
       await toggle.click();
+      await page.mouse.click(20, 200);
       await page.waitForTimeout(100);
-      await page.locator('#site-navigation a[href="#about"]').click();
-      await page.waitForTimeout(150);
       assert(
-        "390px menu closes after navigation",
+        "390px menu closes when clicking outside",
+        (await toggle.getAttribute("aria-expanded")) === "false",
+      );
+
+      await toggle.click();
+      await page.locator('#site-navigation a[href="/profile"]').click();
+      await page.waitForTimeout(200);
+      assert(
+        "390px menu routes and closes",
         (await toggle.getAttribute("aria-expanded")) === "false" &&
-          (await page.evaluate(() => window.location.hash)) === "#about",
+          (await page.evaluate(() => window.location.pathname)) === "/profile",
       );
     }
 
     await page.close();
   }
 
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
-  await page.waitForTimeout(1200);
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const runtimeErrors = [];
+  desktop.on("pageerror", (error) => runtimeErrors.push(error.message));
+  desktop.on("console", (message) => {
+    if (message.type() === "error") runtimeErrors.push(message.text());
+  });
 
-  const pdfResponse = await page.request.head(`${baseUrl}/assets/2026-portfolio.pdf`);
+  const pdfResponse = await desktop.request.head(`${baseUrl}/assets/2026-portfolio.pdf`);
   assert("portfolio PDF available", pdfResponse.ok(), String(pdfResponse.status()));
+  const resumeResponse = await desktop.request.head(
+    `${baseUrl}/assets/zhang-haoxin-resume.pdf`,
+  );
+  assert("resume PDF available", resumeResponse.ok(), String(resumeResponse.status()));
 
-  const trigger = page.locator(".project-archive-cover").first();
-  await trigger.scrollIntoViewIfNeeded();
-  await trigger.click();
-  await page.locator(".project-lightbox").waitFor();
-  await page.waitForTimeout(100);
-
+  await desktop.goto(`${baseUrl}/works/yeshanpo`, { waitUntil: "networkidle" });
+  await desktop.waitForTimeout(350);
+  assert("project detail direct route", await desktop.locator(".project-detail-page").isVisible());
   assert(
-    "lightbox focuses close control",
-    await page.evaluate(
-      () => document.activeElement?.getAttribute("aria-label") === "关闭项目详情",
-    ),
+    "project detail active navigation",
+    (await desktop.locator('#site-navigation a[href="/works"]').getAttribute("aria-current")) ===
+      "page",
   );
   assert(
-    "lightbox shows project details",
-    await page.evaluate(() => {
-      const summary = document.querySelector("#lightbox-project-summary")?.textContent ?? "";
-      const deliverables = document.querySelectorAll(
-        ".lightbox-project-detail li",
-      ).length;
-      return summary.length > 20 && deliverables >= 4;
-    }),
+    "project detail body theme",
+    await desktop.evaluate(() => document.body.classList.contains("is-project-detail")),
   );
-
-  await page.keyboard.press("Shift+Tab");
   assert(
-    "lightbox traps backward focus",
-    await page.evaluate(
-      () => document.activeElement?.closest(".lightbox-thumbnails") !== null,
-    ),
+    "project detail close control",
+    await desktop.locator(".lightbox-close").isVisible(),
   );
-
-  await page.keyboard.press("Tab");
   assert(
-    "lightbox traps forward focus",
-    await page.evaluate(
-      () => document.activeElement?.getAttribute("aria-label") === "关闭项目详情",
-    ),
+    "project detail project pager",
+    (await desktop.locator(".project-pager a").count()) === 2,
   );
 
-  await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(100);
+  await desktop.keyboard.press("ArrowRight");
+  await desktop.waitForTimeout(100);
   assert(
-    "lightbox arrow navigation",
-    (await page.locator(".lightbox-info-top span").nth(1).textContent())?.includes("02"),
+    "project detail arrow navigation",
+    (await desktop.locator(".lightbox-info-top span").nth(1).textContent())?.includes("02"),
   );
 
-  await page.keyboard.press("Escape");
-  await page.locator(".project-lightbox").waitFor({ state: "detached" });
+  await desktop.locator(".lightbox-close").click();
+  await desktop.waitForTimeout(200);
   assert(
-    "lightbox restores trigger focus",
-    await page.evaluate(
-      () =>
-        document.activeElement?.classList.contains("project-archive-cover") === true,
-    ),
+    "project detail returns to works",
+    (await desktop.evaluate(() => window.location.pathname)) === "/works",
   );
 
-  await page.close();
+  await desktop.goto(`${baseUrl}/works/not-a-project`, { waitUntil: "networkidle" });
+  await desktop.waitForTimeout(200);
+  assert(
+    "unknown project slug redirects to works",
+    (await desktop.evaluate(() => window.location.pathname)) === "/works",
+  );
+
+  for (const legacy of [
+    { source: "/#home", path: "/", hash: "" },
+    { source: "/#about", path: "/profile", hash: "#about" },
+    { source: "/#projects", path: "/works", hash: "" },
+    { source: "/#capabilities", path: "/profile", hash: "#capabilities" },
+    { source: "/#contact", path: "/contact", hash: "" },
+    { source: "/#project-yeshanpo", path: "/works/yeshanpo", hash: "" },
+  ]) {
+    await desktop.goto(`${baseUrl}${legacy.source}`, { waitUntil: "networkidle" });
+    await desktop.waitForTimeout(250);
+    const location = await desktop.evaluate(() => ({
+      path: window.location.pathname,
+      hash: window.location.hash,
+    }));
+    assert(
+      `legacy redirect ${legacy.source}`,
+      location.path === legacy.path && location.hash === legacy.hash,
+      location,
+    );
+  }
+
+  assert("runtime errors after route checks", runtimeErrors.length === 0, runtimeErrors.join(" | "));
+  await desktop.close();
 } finally {
   await browser.close();
   await server.close();
